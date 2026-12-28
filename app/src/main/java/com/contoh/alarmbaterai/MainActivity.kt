@@ -86,6 +86,14 @@ class MainActivity : Activity() {
             }
         }
 
+        val test = android.widget.Button(this).apply {
+            text = "Tes alarm (hentikan lewat notifikasi)"
+            setOnClickListener {
+                val i = Intent(this@MainActivity, BatteryService::class.java).setAction(BatteryService.TEST)
+                if (Build.VERSION.SDK_INT >= 26) startForegroundService(i) else startService(i)
+            }
+        }
+
         val title = TextView(this).apply {
             text = "Alarm Baterai"
             textSize = 26f
@@ -103,6 +111,7 @@ class MainActivity : Activity() {
             addView(label)
             addView(slider)
             addView(toggle)
+            addView(test)
         }
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL

@@ -34,7 +34,10 @@ class BatteryService : Service() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        if (intent?.action == STOP) {
+        if (intent?.action == TEST) {
+            dismissed = false
+            if (player == null) startAlarm(getSharedPreferences("alarm", MODE_PRIVATE).getInt("target", 100))
+        } else if (intent?.action == STOP) {
             dismissed = true
             stopAlarm()
         } else {
@@ -57,25 +60,38 @@ class BatteryService : Service() {
             dismissed = false
             stopAlarm()
         }
+        if (player == null) show(notification("Baterai $percent%, target $target%, charger ${if (plugged) "terpasang" else "lepas"}", false))
     }
 
     private fun startAlarm(percent: Int) {
         val uri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
             ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE)
-        player = MediaPlayer().apply {
-            setAudioAttributes(AudioAttributes.Builder()
-                .setUsage(AudioAttributes.USAGE_ALARM).build())
-            setWakeMode(this@BatteryService, PowerManager.PARTIAL_WAKE_LOCK)
-            setDataSource(this@BatteryService, uri)
-            isLooping = true
-            prepare()
-            start()
-        }
+        // coba nada alarm, lalu nada dering, lalu notifikasi
+        player = listOf(RingtoneManager.TYPE_ALARM, RingtoneManager.TYPE_RINGTONE,
+            RingtoneManager.TYPE_NOTIFICATION).firstNotNullOfOrNull { play(it) }
         @Suppress("DEPRECATION")
         vibrator = (getSystemService(VIBRATOR_SERVICE) as Vibrator).also {
             it.vibrate(longArrayOf(0, 800, 800), 0)
         }
         show(notification("Baterai $percent%, cabut charger", true))
+    }
+
+    private fun play(type: Int): MediaPlayer? {
+        val uri = RingtoneManager.getDefaultUri(type) ?: return null
+        val p = MediaPlayer()
+        return try {
+            p.setAudioAttributes(AudioAttributes.Builder()
+                .setUsage(AudioAttributes.USAGE_ALARM).build())
+            p.setWakeMode(this, PowerManager.PARTIAL_WAKE_LOCK)
+            p.setDataSource(this, uri)
+            p.isLooping = true
+            p.prepare()
+            p.start()
+            p
+        } catch (e: Exception) {
+            p.release()
+            null
+        }
     }
 
     private fun stopAlarm() {
@@ -96,6 +112,7 @@ class BatteryService : Service() {
             .setContentTitle("Alarm Baterai")
             .setContentText(text)
             .setOngoing(true)
+            .setOnlyAlertOnce(true)
             .setContentIntent(PendingIntent.getActivity(this, 0,
                 Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE))
         if (ringing) {
@@ -119,6 +136,7 @@ class BatteryService : Service() {
     companion object {
         private const val CHANNEL = "alarm_baterai"
         private const val STOP = "STOP"
+        const val TEST = "TEST"
         fun start(c: Context) {
             val i = Intent(c, BatteryService::class.java)
             if (Build.VERSION.SDK_INT >= 26) c.startForegroundService(i) else c.startService(i)
