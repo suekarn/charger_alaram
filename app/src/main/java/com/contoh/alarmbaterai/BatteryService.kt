@@ -10,7 +10,6 @@ import android.os.*
 
 class BatteryService : Service() {
     private var player: MediaPlayer? = null
-    private var vibrator: Vibrator? = null
     private var dismissed = false
 
     private val receiver = object : BroadcastReceiver() {
@@ -36,7 +35,8 @@ class BatteryService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (intent?.action == TEST) {
             dismissed = false
-            if (player == null) startAlarm(getSharedPreferences("alarm", MODE_PRIVATE).getInt("target", 100))
+            if (player == null) startAlarm(
+                getSharedPreferences("alarm", MODE_PRIVATE).getInt("target", 100))
         } else if (intent?.action == STOP) {
             dismissed = true
             stopAlarm()
@@ -60,19 +60,16 @@ class BatteryService : Service() {
             dismissed = false
             stopAlarm()
         }
-        if (player == null) show(notification("Baterai $percent%, target $target%, charger ${if (plugged) "terpasang" else "lepas"}", false))
+        if (player == null) {
+            val status = if (plugged) "terpasang" else "lepas"
+            show(notification("Baterai $percent%, target $target%, charger $status", false))
+        }
     }
 
     private fun startAlarm(percent: Int) {
-        val uri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
-            ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE)
-        // coba nada alarm, lalu nada dering, lalu notifikasi
+        // coba nada alarm, lalu nada dering, lalu nada notifikasi
         player = listOf(RingtoneManager.TYPE_ALARM, RingtoneManager.TYPE_RINGTONE,
             RingtoneManager.TYPE_NOTIFICATION).firstNotNullOfOrNull { play(it) }
-        @Suppress("DEPRECATION")
-        vibrator = (getSystemService(VIBRATOR_SERVICE) as Vibrator).also {
-            it.vibrate(longArrayOf(0, 800, 800), 0)
-        }
         show(notification("Baterai $percent%, cabut charger", true))
     }
 
@@ -98,7 +95,6 @@ class BatteryService : Service() {
         if (player == null) return
         player?.release()
         player = null
-        vibrator?.cancel()
         show(notification("Memantau baterai", false))
     }
 
@@ -129,7 +125,6 @@ class BatteryService : Service() {
         unregisterReceiver(receiver)
         player?.release()
         player = null
-        vibrator?.cancel()
         super.onDestroy()
     }
 
